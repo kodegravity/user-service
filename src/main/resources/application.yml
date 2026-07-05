@@ -1,25 +1,39 @@
 server:
   port: 8081
+  shutdown: graceful  # Wait for in-flight requests to complete before stopping
 
 spring:
   application:
     name: user-service
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/user_db
-    username: postgres
-    password: postgres
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:user_db}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+    hikari:
+      connection-timeout: 20000       # 20 s — fail fast if DB is unreachable
+      maximum-pool-size: 10           # sensible default for a Fargate task
+      minimum-idle: 2
 
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
+    show-sql: false                   # disable in production; too noisy
     properties:
       hibernate:
-        format_sql: true
+        format_sql: false
+
+  lifecycle:
+    timeout-per-shutdown-phase: 30s  # Spring graceful shutdown window
 
 management:
   endpoints:
     web:
       exposure:
         include: health,info
+  endpoint:
+    health:
+      show-details: always            # ECS health checks see full component status
+  health:
+    db:
+      enabled: true
